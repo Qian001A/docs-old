@@ -1,0 +1,237 @@
+---
+title: 'MicroMod M.2 Connector'
+description: 'Use a SparkFun MicroMod M.2 host connector in a tscircuit board'
+icon: 'code'
+---
+
+## Overview
+
+SparkFun MicroMod boards use an M.2 edge connector to plug a processor board
+into a carrier or function board. In tscircuit, model the carrier-side
+connector as a `chip` with the `m2host` footprint, then label the pins you plan
+to route.
+
+Use the SparkFun pinout as the source of truth for your board:
+
+- [MicroMod Interface pin descriptions](https://cdn.sparkfun.com/assets/learn_tutorials/1/2/0/6/SparkFun_MicroMod_Interface_v1.0_-_Pin_Descriptions.pdf)
+- [MicroMod Interface pinout](https://cdn.sparkfun.com/assets/learn_tutorials/1/2/0/6/SparkFun_MicroMod_Interface_v1.0_-_Pinout.pdf)
+- [MicroMod general graphical pinout](https://cdn.sparkfun.com/assets/learn_tutorials/1/1/8/9/MicroMod_General_Pinout_v10_Graphical_Datasheet.pdf)
+- [Getting Started with MicroMod](https://learn.sparkfun.com/tutorials/getting-started-with-micromod)
+
+## Create the Connector Component
+
+Start with the MicroMod signals you need most often. You do not need to expose
+every M.2 contact in the schematic; unconnected contacts can stay out of the
+symbol until your design needs them.
+
+```tsx
+import type { ChipProps } from "@tscircuit/props"
+
+const microModPinLabels = {
+  pin73: "V3_3",
+  pin72: "VCC",
+  pin71: "PWR_EN",
+  pin70: "USB_VIN",
+  pin37: "USBHOST_D_NEG",
+  pin35: "USBHOST_D_POS",
+  pin43: "CAN_TX",
+  pin41: "CAN_RX",
+  pin36: "EEPROM_A0",
+  pin34: "EEPROM_A1",
+  pin32: "EEPROM_A2",
+  pin1: "GND",
+  pin3: "SPI_SCK",
+  pin7: "SPI_SDO",
+  pin5: "SPI_SDI",
+  pin23: "I2C_INT",
+  pin21: "I2C_SCL",
+  pin19: "I2C_SDA",
+  pin15: "RX",
+  pin13: "TX",
+  pin18: "CTS",
+  pin16: "RTS",
+  pin38: "A0",
+  pin47: ["G0", "INT"],
+  pin49: ["G1", "CS"],
+  pin51: ["G2", "PWM"],
+  pin53: "G3",
+  pin55: "G4",
+  pin57: "G5",
+  pin59: "G6",
+  pin61: "G7",
+} as const
+
+export const MicroModM2HostConnector = (
+  props: ChipProps<typeof microModPinLabels>,
+) => (
+  <chip
+    footprint="m2host"
+    pinLabels={microModPinLabels}
+    showPinAliases
+    schPinArrangement={{
+      leftSide: {
+        pins: [
+          "pin73",
+          "pin72",
+          "pin71",
+          "pin70",
+          "pin37",
+          "pin35",
+          "pin43",
+          "pin41",
+          "pin36",
+          "pin34",
+          "pin32",
+          "pin1",
+        ],
+        direction: "top-to-bottom",
+      },
+      rightSide: {
+        pins: [
+          "pin3",
+          "pin7",
+          "pin5",
+          "pin23",
+          "pin21",
+          "pin19",
+          "pin15",
+          "pin13",
+          "pin18",
+          "pin16",
+          "pin38",
+          "pin47",
+          "pin49",
+          "pin51",
+          "pin53",
+          "pin55",
+          "pin57",
+          "pin59",
+          "pin61",
+        ],
+        direction: "top-to-bottom",
+      },
+    }}
+    schPinStyle={{
+      pin72: { marginBottom: 0.5 },
+      pin71: { marginBottom: 0.5 },
+      pin35: { marginBottom: 0.2 },
+      pin41: { marginBottom: 0.2 },
+      pin32: { marginBottom: 0.5 },
+      pin5: { marginBottom: 0.2 },
+      pin19: { marginBottom: 0.2 },
+      pin16: { marginBottom: 0.2 },
+      pin38: { marginBottom: 0.2 },
+    }}
+    {...props}
+  />
+)
+```
+
+The `m2host` footprint is for the carrier-board socket. Use it when your board
+accepts a MicroMod processor board. The pin labels in the schematic keep the
+electrical intent readable while the footprint places the M.2 contacts on the
+PCB.
+
+## Wire Common MicroMod Interfaces
+
+Place the connector, add the peripherals on your carrier board, and connect the
+MicroMod pins you need. This example wires the 3.3 V rail, ground, I2C, SPI chip
+select, and UART signals.
+
+```tsx
+import { MicroModM2HostConnector } from "./MicroModM2HostConnector"
+
+export default () => (
+  <board width="50mm" height="35mm">
+    <MicroModM2HostConnector name="J1" schX={-6} pcbX={-10} />
+
+    <capacitor
+      name="C1"
+      capacitance="0.1uF"
+      footprint="0402"
+      schX={-2}
+      pcbX={-5}
+    />
+    <chip
+      name="U1"
+      manufacturerPartNumber="I2C-SENSOR"
+      schX={4}
+      pcbX={8}
+      pinLabels={{
+        pin1: "VCC",
+        pin2: "GND",
+        pin3: "SDA",
+        pin4: "SCL",
+        pin5: "INT",
+      }}
+      schPinArrangement={{
+        leftSide: {
+          pins: ["pin1", "pin2"],
+          direction: "top-to-bottom",
+        },
+        rightSide: {
+          pins: ["pin3", "pin4", "pin5"],
+          direction: "top-to-bottom",
+        },
+      }}
+    />
+    <pinheader
+      name="JP1"
+      pinCount={4}
+      footprint="pinrow4"
+      schX={4}
+      schY={-4}
+      pcbX={12}
+    />
+
+    <trace from=".J1 > .pin73" to="net.V3_3" />
+    <trace from=".J1 > .pin1" to="net.GND" />
+    <trace from=".C1 > .pos" to="net.V3_3" />
+    <trace from=".C1 > .neg" to="net.GND" />
+
+    <trace from=".U1 > .pin1" to="net.V3_3" />
+    <trace from=".U1 > .pin2" to="net.GND" />
+    <trace from=".J1 > .pin19" to=".U1 > .pin3" />
+    <trace from=".J1 > .pin21" to=".U1 > .pin4" />
+    <trace from=".J1 > .pin23" to=".U1 > .pin5" />
+
+    <trace from=".J1 > .pin49" to=".JP1 > .pin1" />
+    <trace from=".J1 > .pin3" to=".JP1 > .pin2" />
+    <trace from=".J1 > .pin7" to=".JP1 > .pin3" />
+    <trace from=".J1 > .pin5" to=".JP1 > .pin4" />
+    <trace from=".J1 > .pin13" to="net.MICROMOD_TX" />
+    <trace from=".J1 > .pin15" to="net.MICROMOD_RX" />
+  </board>
+)
+```
+
+## Pin Reference
+
+Use these pins as a starting point for common carrier-board connections:
+
+| MicroMod signal | Connector pin | Typical use |
+| --- | --- | --- |
+| `V3_3` | `pin73` | Regulated 3.3 V rail |
+| `GND` | `pin1` | Board ground |
+| `I2C_SDA` | `pin19` | I2C data |
+| `I2C_SCL` | `pin21` | I2C clock |
+| `I2C_INT` | `pin23` | Interrupt from an I2C peripheral |
+| `SPI_SCK` | `pin3` | SPI clock |
+| `SPI_SDO` | `pin7` | SPI data from processor |
+| `SPI_SDI` | `pin5` | SPI data to processor |
+| `G1` / `CS` | `pin49` | SPI chip select or GPIO |
+| `TX` | `pin13` | UART transmit |
+| `RX` | `pin15` | UART receive |
+| `G2` / `PWM` | `pin51` | PWM-capable GPIO |
+
+## Checklist
+
+Before ordering a board:
+
+1. Confirm the selected connector footprint matches the actual M.2 socket in
+   your BOM.
+2. Keep `V3_3` decoupling close to the connector.
+3. Route USB, SPI, and high-speed signals as short and direct as your layout
+   allows.
+4. Check the SparkFun pinout for any MicroMod function that your chosen
+   processor board does not support.
